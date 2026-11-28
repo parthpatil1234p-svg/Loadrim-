@@ -1,0 +1,74 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model UserSettings {
+  id                       String   @id @default(cuid())
+  availableHours           Float    @default(4.0)
+  focusFactor              Float    @default(0.70)
+  effectiveCapacityMinutes Int      @default(168)
+  burnoutThrottled         Boolean  @default(false)
+  burnoutThrottlePercent   Float    @default(0.20)
+  consecutiveOverruns      Int      @default(0)
+  consecutiveLateNights    Int      @default(0)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@map("user_settings")
+}
+
+model Task {
+  id                String    @id @default(cuid())
+  title             String
+  estimatedMinutes  Int
+  calibratedMinutes Int
+  actualMinutes     Int?
+  priority          String    @default("P2")
+  category          String    @default("general")
+  scheduledDate     String
+  status            String    @default("PENDING")
+  isMicroSplit      Boolean   @default(false)
+  parentTaskId      String?
+  parentTask        Task?     @relation("TaskSplits", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  childSplits       Task[]    @relation("TaskSplits")
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([scheduledDate, status])
+  @@index([category])
+  @@index([parentTaskId])
+  @@map("tasks")
+}
+
+model CategoryMultiplier {
+  id          String   @id @default(cuid())
+  category    String   @unique
+  multiplier  Float    @default(1.0)
+  sampleCount Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@map("category_multipliers")
+}
+
+model DailyLog {
+  id                       String   @id @default(cuid())
+  date                     String   @unique
+  effectiveCapacityMinutes Int
+  committedMinutes         Int      @default(0)
+  completedMinutes         Int      @default(0)
+  isOverloadBreached       Boolean  @default(false)
+  wasThrottled             Boolean  @default(false)
+  lateNightLogged          Boolean  @default(false)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@index([date])
+  @@map("daily_logs")
+}
