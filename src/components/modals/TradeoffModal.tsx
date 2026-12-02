@@ -68,24 +68,24 @@ export const TradeoffModal: React.FC<TradeoffModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="tradeoff-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
     >
-      <div className="w-full max-w-lg bg-slate-900 border border-rose-900/60 rounded-3xl p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-lg bg-[var(--bg-surface)] border border-[var(--rim-breach-border)] rounded-[var(--radius-outer)] p-6 shadow-2xl relative">
         <div className="flex items-center gap-3 mb-4">
-          <div className="p-3 rounded-2xl bg-rose-950/80 text-rose-400 border border-rose-800/60">
-            <AlertTriangle className="w-6 h-6 animate-pulse" aria-hidden="true" />
+          <div className="p-3 rounded-[var(--radius-inner)] bg-[var(--rim-breach-soft)] text-[var(--rim-breach)] border border-[var(--rim-breach-border)]">
+            <AlertTriangle className="w-6 h-6" aria-hidden="true" />
           </div>
           <div>
-            <h3 id="tradeoff-modal-title" className="text-xl font-extrabold text-white tracking-tight">
+            <h3 id="tradeoff-modal-title" className="text-xl font-extrabold text-[var(--text-primary)] tracking-tight">
               Hard Rim Breach (+{overflowMinutes}m Over)
             </h3>
-            <p className="text-xs text-rose-300">
+            <p className="text-xs text-[var(--rim-breach)]">
               Adding &quot;{proposedTask.title}&quot; ({calibratedMinutes}m) overflows today&apos;s capacity.
             </p>
           </div>
         </div>
 
-        <p className="text-xs text-slate-400 mb-5 leading-relaxed bg-slate-950 p-3 rounded-2xl border border-slate-800">
+        <p className="text-xs text-[var(--text-muted)] mb-5 leading-relaxed bg-[var(--bg-inset)] p-3 rounded-[var(--radius-inner)] border border-[var(--border-subtle)]">
           Loadrim forbids silent overload. Choose one trade-off below (or press keys 1–{tradeoffOptions.length})
           to balance today&apos;s rim:
         </p>
@@ -99,26 +99,26 @@ export const TradeoffModal: React.FC<TradeoffModalProps> = ({
                 type="button"
                 disabled={resolving}
                 onClick={() => void handleSelect(opt)}
-                className={`w-full p-4 rounded-2xl border text-left transition-all relative group cursor-pointer disabled:opacity-50 ${
+                className={`w-full p-4 rounded-[var(--radius-inner)] border text-left transition-colors relative group cursor-pointer disabled:opacity-50 ${
                   isSplit
-                    ? 'bg-cyan-950/40 border-cyan-500/80 hover:bg-cyan-950/60 shadow-lg shadow-cyan-950/20'
-                    : 'bg-slate-950/80 border-slate-800 hover:border-slate-700 hover:bg-slate-800/60'
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] hover:border-[var(--accent)]'
+                    : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]'
                 }`}
               >
                 {isSplit && (
-                  <span className="absolute -top-2.5 right-4 px-2 py-0.5 rounded-full bg-cyan-500 text-slate-950 text-[10px] font-black uppercase tracking-wider">
+                  <span className="absolute -top-2.5 right-4 px-2 py-0.5 rounded-[var(--radius-control)] bg-[var(--accent)] text-[var(--accent-fg)] text-[10px] font-black uppercase tracking-wider">
                     Recommended
                   </span>
                 )}
 
                 <div className="flex items-start gap-3">
                   <div
-                    className={`p-2 rounded-xl mt-0.5 ${
+                    className={`p-2 rounded-[var(--radius-control)] mt-0.5 ${
                       isSplit
-                        ? 'bg-cyan-900/60 text-cyan-300'
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent)] border border-[var(--accent-border)]'
                         : opt.type === 'DEFER'
-                        ? 'bg-amber-950 text-amber-300'
-                        : 'bg-slate-800 text-slate-300'
+                        ? 'bg-[var(--bg-surface)] text-[var(--rim-caution)] border border-[var(--border-subtle)]'
+                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
                     }`}
                   >
                     {isSplit ? (
@@ -132,16 +132,16 @@ export const TradeoffModal: React.FC<TradeoffModalProps> = ({
 
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">
-                        <span className="text-xs font-mono text-slate-500 mr-2">[{idx + 1}]</span>
+                      <h4 className="text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+                        <span className="text-xs font-mono text-[var(--text-muted)] mr-2">[{idx + 1}]</span>
                         {opt.label}
                       </h4>
                       <ArrowRight
-                        className="w-4 h-4 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all"
+                        className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition-all"
                         aria-hidden="true"
                       />
                     </div>
-                    <p className="text-xs text-slate-400 mt-1 leading-normal">{opt.description}</p>
+                    <p className="text-xs text-[var(--text-muted)] mt-1 leading-normal">{opt.description}</p>
                   </div>
                 </div>
               </button>
@@ -154,7 +154,7 @@ export const TradeoffModal: React.FC<TradeoffModalProps> = ({
             type="button"
             disabled={resolving}
             onClick={onClose}
-            className="min-h-[44px] text-xs font-semibold text-slate-400 hover:text-white px-4 py-2 rounded-xl transition-colors cursor-pointer"
+            className="min-h-[44px] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] px-4 py-2 rounded-[var(--radius-control)] transition-colors cursor-pointer"
           >
             Cancel &amp; Don&apos;t Add
           </button>

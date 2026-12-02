@@ -39,51 +39,63 @@ const ActiveSprintCard: React.FC<ActiveSprintCardProps> = ({
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const isOvertime = secondsElapsed > task.calibratedMinutes * 60;
+  const targetSeconds = Math.max(task.calibratedMinutes * 60, 1);
+  const progressPct = Math.min((secondsElapsed / targetSeconds) * 100, 100);
+  const isOvertime = secondsElapsed > targetSeconds;
 
   return (
     <section
       aria-label="Active Focus Sprint"
-      className="relative p-6 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/40 border border-cyan-800/40 rounded-3xl shadow-2xl overflow-hidden"
+      className="relative p-6 bg-[var(--bg-surface)] border border-[var(--accent-border)] rounded-[var(--radius-outer)] shadow-[var(--shadow-card)] overflow-hidden"
     >
-      <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between mb-3 gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-2 w-2 relative" aria-hidden="true">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
-          </span>
-          <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+          <span
+            className="w-2 h-2 rounded-full"
+            style={{ backgroundColor: isRunning ? 'var(--accent)' : 'var(--text-muted)' }}
+            aria-hidden="true"
+          />
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
             Active Focus Sprint
           </span>
           {task.isMicroSplit && (
-            <span className="px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800/60 text-[10px] font-bold flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-[var(--radius-control)] bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] text-[10px] font-bold flex items-center gap-1">
               <Split className="w-3 h-3" aria-hidden="true" /> Micro-Step
             </span>
           )}
         </div>
 
-        <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
+        <span className="text-xs px-2.5 py-0.5 rounded-[var(--radius-control)] bg-[var(--bg-inset)] border border-[var(--border-subtle)] text-[var(--text-secondary)] font-mono tabular-nums">
           Target: {formatMinutesToHours(task.calibratedMinutes)}
         </span>
       </div>
 
-      <h2 className="text-xl font-extrabold text-white tracking-tight mb-4 leading-snug">
+      <h2 className="text-xl font-extrabold text-[var(--text-primary)] tracking-tight mb-4 leading-snug">
         {task.title}
       </h2>
 
-      <div className="flex items-center justify-between pt-2">
-        <div className="flex items-baseline gap-2 font-mono">
+      {/* Sprint Progress Track */}
+      <div className="h-1.5 w-full rounded-full bg-[var(--bg-inset)] border border-[var(--border-subtle)] overflow-hidden mb-4">
+        <div
+          className="h-full rounded-full transition-all duration-500"
+          style={{
+            width: `${progressPct}%`,
+            backgroundColor: isOvertime ? 'var(--rim-breach)' : 'var(--accent)',
+          }}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2 font-mono tabular-nums">
           <span
             className={`text-3xl font-black tracking-tight ${
-              isOvertime ? 'text-rose-400' : 'text-slate-100'
+              isOvertime ? 'text-[var(--rim-breach)]' : 'text-[var(--text-primary)]'
             }`}
           >
             {formatTimer(secondsElapsed)}
           </span>
           {isOvertime && (
-            <span className="text-xs font-bold text-rose-500 animate-pulse uppercase">Overtime</span>
+            <span className="text-xs font-bold text-[var(--rim-breach)] uppercase">Overtime</span>
           )}
         </div>
 
@@ -97,10 +109,10 @@ const ActiveSprintCard: React.FC<ActiveSprintCardProps> = ({
               }
               setIsRunning(!isRunning);
             }}
-            className={`min-w-[44px] min-h-[44px] p-3 rounded-2xl font-bold transition-all cursor-pointer flex items-center justify-center ${
+            className={`min-w-[44px] min-h-[44px] p-3 rounded-[var(--radius-inner)] font-bold transition-colors cursor-pointer flex items-center justify-center ${
               isRunning
-                ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40'
-                : 'bg-cyan-500 text-slate-950 hover:bg-cyan-400 shadow-lg shadow-cyan-500/20'
+                ? 'bg-[var(--bg-inset)] text-[var(--rim-caution)] border border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]'
+                : 'bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]'
             }`}
           >
             {isRunning ? (
@@ -116,7 +128,7 @@ const ActiveSprintCard: React.FC<ActiveSprintCardProps> = ({
               setIsRunning(false);
               onCompleteTask(task, secondsElapsed);
             }}
-            className="min-h-[44px] px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-95 cursor-pointer"
+            className="min-h-[44px] px-4 py-2.5 rounded-[var(--radius-inner)] bg-[var(--rim-safe)] hover:opacity-90 text-white font-bold text-sm transition-all flex items-center gap-2 active:translate-y-px cursor-pointer"
           >
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
             <span>Mark Complete</span>
@@ -136,14 +148,14 @@ export const ActiveTaskHero: React.FC<ActiveTaskHeroProps> = ({
     return (
       <section
         aria-label="Active Focus Sprint"
-        className="p-6 bg-slate-900/60 border border-slate-800/80 rounded-3xl text-center"
+        className="p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-outer)] text-center shadow-[var(--shadow-card)]"
       >
-        <div className="w-12 h-12 rounded-2xl bg-slate-800/80 text-slate-400 mx-auto flex items-center justify-center mb-3">
-          <Flame className="w-6 h-6 text-slate-500" aria-hidden="true" />
+        <div className="w-11 h-11 rounded-[var(--radius-inner)] bg-[var(--bg-inset)] border border-[var(--border-subtle)] text-[var(--text-muted)] mx-auto flex items-center justify-center mb-3">
+          <Flame className="w-5 h-5" aria-hidden="true" />
         </div>
-        <h3 className="text-base font-bold text-slate-300">No Active Focus Task</h3>
-        <p className="text-xs text-slate-400 mt-1">
-          Pick a task from today&apos;s stack and hit start to begin a zero-multitasking sprint.
+        <h3 className="text-base font-bold text-[var(--text-primary)]">No Active Focus Task</h3>
+        <p className="text-xs text-[var(--text-muted)] mt-1 max-w-xs mx-auto">
+          Add a task or click focus on an item from your stack to start a single-threaded sprint.
         </p>
       </section>
     );

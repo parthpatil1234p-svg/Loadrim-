@@ -4,7 +4,7 @@ import './globals.css';
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
 export const viewport: Viewport = {
-  themeColor: '#070b14',
+  themeColor: '#090d16',
   width: 'device-width',
   initialScale: 1,
 };
@@ -70,8 +70,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark h-full antialiased">
-      <body className="min-h-[100dvh] bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-300">
+    <html lang="en" data-theme="dark" className="h-full antialiased">
+      <body className="min-h-[100dvh] flex flex-col font-sans selection:bg-cyan-500/25">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

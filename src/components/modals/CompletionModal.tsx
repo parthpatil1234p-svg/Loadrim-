@@ -60,33 +60,37 @@ const CompletionModalContent: React.FC<CompletionModalContentProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="completion-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
     >
-      <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-outer)] p-6 shadow-2xl relative">
         <div className="flex items-center gap-3 mb-4">
-          <div className="p-2.5 rounded-2xl bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
+          <div className="p-2.5 rounded-[var(--radius-inner)] bg-[var(--bg-inset)] text-[var(--rim-safe)] border border-[var(--border-subtle)]">
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <h3 id="completion-modal-title" className="text-base font-bold text-white">
+            <h3 id="completion-modal-title" className="text-base font-bold text-[var(--text-primary)]">
               Log Actual Duration
             </h3>
-            <p className="text-xs text-slate-400">Calibrates your future capacity.</p>
+            <p className="text-xs text-[var(--text-muted)]">Calibrates your future capacity.</p>
           </div>
         </div>
 
-        <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800/80 mb-4">
-          <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
+        <div className="p-3 rounded-[var(--radius-inner)] bg-[var(--bg-inset)] border border-[var(--border-subtle)] mb-4">
+          <span className="text-[11px] text-[var(--text-muted)] uppercase tracking-wider font-semibold">
             Task
           </span>
-          <p className="text-sm font-semibold text-slate-200 truncate mt-0.5">{task.title}</p>
-          <div className="text-xs text-slate-400 mt-1">
-            Estimate: <span className="text-cyan-400 font-mono">{task.calibratedMinutes}m</span>
+          <p className="text-sm font-semibold text-[var(--text-primary)] truncate mt-0.5">{task.title}</p>
+          <div className="text-xs text-[var(--text-muted)] mt-1">
+            Estimate:{' '}
+            <span className="text-[var(--accent)] font-mono tabular-nums">{task.calibratedMinutes}m</span>
           </div>
         </div>
 
         <div className="mb-4">
-          <label htmlFor="actual-minutes-input" className="text-xs font-semibold text-slate-300 mb-2 block">
+          <label
+            htmlFor="actual-minutes-input"
+            className="text-xs font-semibold text-[var(--text-secondary)] mb-2 block"
+          >
             How long did it actually take?
           </label>
           <div className="grid grid-cols-4 gap-2 mb-3">
@@ -95,10 +99,10 @@ const CompletionModalContent: React.FC<CompletionModalContentProps> = ({
                 key={mins}
                 type="button"
                 onClick={() => setActualMinutes(mins)}
-                className={`min-h-[44px] py-2 rounded-xl text-xs font-bold font-mono transition-all cursor-pointer ${
+                className={`min-h-[44px] py-2 rounded-[var(--radius-control)] text-xs font-bold font-mono tabular-nums transition-colors cursor-pointer ${
                   actualMinutes === mins
-                    ? 'bg-cyan-500 text-slate-950'
-                    : 'bg-slate-950 text-slate-400 border border-slate-800 hover:text-white'
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                    : 'bg-[var(--bg-inset)] text-[var(--text-muted)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {mins}m
@@ -114,9 +118,9 @@ const CompletionModalContent: React.FC<CompletionModalContentProps> = ({
               max="1440"
               value={actualMinutes}
               onChange={(e) => setActualMinutes(parseInt(e.target.value, 10) || 0)}
-              className="w-full min-h-[44px] bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500"
+              className="w-full min-h-[44px] bg-[var(--bg-inset)] border border-[var(--border-subtle)] rounded-[var(--radius-control)] px-3 py-2 text-sm text-[var(--text-primary)] font-mono tabular-nums focus:outline-none focus:border-[var(--accent)]"
             />
-            <span className="text-xs text-slate-400 font-mono">minutes</span>
+            <span className="text-xs text-[var(--text-muted)] font-mono">minutes</span>
           </div>
         </div>
 
@@ -124,7 +128,7 @@ const CompletionModalContent: React.FC<CompletionModalContentProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[44px] py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-white text-xs font-semibold cursor-pointer"
+            className="flex-1 min-h-[44px] py-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
           >
             Cancel
           </button>
@@ -132,7 +136,7 @@ const CompletionModalContent: React.FC<CompletionModalContentProps> = ({
             type="button"
             onClick={handleConfirm}
             disabled={submitting || actualMinutes <= 0}
-            className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20 cursor-pointer"
+            className="flex-1 min-h-[44px] py-2.5 rounded-[var(--radius-control)] bg-[var(--rim-safe)] hover:opacity-90 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{submitting ? 'Saving...' : 'Confirm & Log'}</span>

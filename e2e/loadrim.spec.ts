@@ -139,9 +139,8 @@ test.describe('Loadrim Core Guardrail E2E', () => {
     page,
     request,
   }) => {
-    // Seed 3 small 15m tasks via API for fast deterministic overrun testing
     const today = getTodayDateString();
-    const taskIds: string[] = [];
+    const tasks: Array<{ id: string; calibratedMinutes: number }> = [];
     for (let i = 1; i <= 3; i++) {
       const res = await request.post('/api/v1/tasks', {
         data: {
@@ -154,21 +153,22 @@ test.describe('Loadrim Core Guardrail E2E', () => {
       });
       expect(res.status()).toBe(201);
       const body = await res.json();
-      taskIds.push(body.data.id);
+      tasks.push({ id: body.data.id, calibratedMinutes: body.data.calibratedMinutes });
     }
 
-    // Complete each task with actualMinutes = 30 (> 15 calibrated) via API, leaving UI reload to verify guard
-    for (const id of taskIds) {
-      const compRes = await request.post(`/api/v1/tasks/${id}/complete`, {
-        data: { actualMinutes: 30 },
+    // Complete each task with +20m above its calibrated estimate so overrun is deterministic
+    for (const t of tasks) {
+      const compRes = await request.post(`/api/v1/tasks/${t.id}/complete`, {
+        data: { actualMinutes: t.calibratedMinutes + 20 },
       });
       expect(compRes.status()).toBe(200);
     }
 
     await page.goto('/');
+    const rimRegion = page.getByRole('region', { name: 'Daily Capacity Rim Meter' });
     await expect(page.getByText('Burnout Guard Active (-20% Capacity Cap)')).toBeVisible();
     // 168m * 0.8 = 134m = 2h 14m total cap
-    await expect(page.getByText('2h 14m')).toBeVisible();
+    await expect(rimRegion.getByText('2h 14m')).toBeVisible();
 
     const resetRes = page.waitForResponse(
       (r) => r.url().includes('/api/v1/capacity/reset-guard') && r.status() === 200
@@ -177,6 +177,26 @@ test.describe('Loadrim Core Guardrail E2E', () => {
     await resetRes;
 
     await expect(page.getByText('Burnout Guard Active (-20% Capacity Cap)')).toBeHidden();
-    await expect(page.getByText('2h 48m')).toBeVisible();
+    await expect(rimRegion.getByText('2h 48m')).toBeVisible();
+  });
+
+  test('shows live ghost preview on RimMeter while drafting and toggles Dark/Light theme', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const input = page.getByLabel('Fast Ingestion (<10s)');
+    await input.fill('Draft System Spec');
+    await page.getByRole('button', { name: '90m' }).click();
+    await expect(page.getByText(/Draft \(\+90m\) fits safely/i)).toBeVisible();
+
+    await page.getByLabel('Custom minutes').fill('180');
+    await expect(page.getByText(/Draft \(\+180m\) breaches rim by 12m/i)).toBeVisible();
+
+    // Toggle to light theme and confirm data-theme updates and persists across reload
+    await page.getByRole('button', { name: /Switch to light theme/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 });

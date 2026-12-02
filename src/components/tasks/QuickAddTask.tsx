@@ -17,12 +17,14 @@ interface QuickAddTaskProps {
   onCheckTask: (task: ProposedTaskPayload) => Promise<CheckTaskResult>;
   onTaskAddedDirectly: () => Promise<void>;
   onTriggerTradeoff: (result: CheckTaskResult, proposedTask: ProposedTaskPayload) => void;
+  onDraftChange?: (minutes: number, active: boolean) => void;
 }
 
 const DURATION_PRESETS = [
   { label: '15m', minutes: 15 },
   { label: '25m', minutes: 25 },
   { label: '45m', minutes: 45 },
+  { label: '60m', minutes: 60 },
   { label: '90m', minutes: 90 },
 ];
 
@@ -37,6 +39,7 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
   onCheckTask,
   onTaskAddedDirectly,
   onTriggerTradeoff,
+  onDraftChange,
 }) => {
   const [title, setTitle] = useState('');
   const [estimatedMinutes, setEstimatedMinutes] = useState(25);
@@ -57,6 +60,16 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const notifyDraft = (nextMinutes: number, nextTitle: string) => {
+    onDraftChange?.(nextMinutes, nextTitle.trim().length > 0);
+  };
+
+  const handleSelectMinutes = (mins: number) => {
+    const bounded = Math.min(Math.max(mins, 5), 720);
+    setEstimatedMinutes(bounded);
+    notifyDraft(bounded, title);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || loading) return;
@@ -65,7 +78,7 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
     setErrorMsg(null);
     const proposed: ProposedTaskPayload = {
       title: title.trim(),
-      estimatedMinutes,
+      estimatedMinutes: Math.min(Math.max(estimatedMinutes, 5), 720),
       category,
       priority,
       scheduledDate: getTodayDateString(),
@@ -98,6 +111,7 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
         }
 
         setTitle('');
+        onDraftChange?.(estimatedMinutes, false);
         await onTaskAddedDirectly();
       }
     } catch (err) {
@@ -110,16 +124,19 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className="p-5 bg-slate-900/80 border border-slate-800 rounded-3xl backdrop-blur-xl shadow-xl"
+      className="p-6 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-outer)] shadow-[var(--shadow-card)]"
     >
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-cyan-400" aria-hidden="true" />
-          <label htmlFor="quick-add-input" className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          <Sparkles className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
+          <label
+            htmlFor="quick-add-input"
+            className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+          >
             Fast Ingestion (&lt;10s)
           </label>
         </div>
-        <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono text-slate-400 bg-slate-950 border border-slate-800 rounded-md">
+        <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono text-[var(--text-muted)] bg-[var(--bg-inset)] border border-[var(--border-subtle)] rounded-[var(--radius-control)]">
           Ctrl + K
         </kbd>
       </div>
@@ -132,21 +149,23 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
           value={title}
           maxLength={200}
           onChange={(e) => {
-            setTitle(e.target.value);
+            const val = e.target.value;
+            setTitle(val);
             if (errorMsg) setErrorMsg(null);
+            notifyDraft(estimatedMinutes, val);
           }}
           placeholder="What do you need to commit to today?..."
-          className="flex-1 min-h-[44px] bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all font-medium"
+          className="flex-1 h-11 bg-[var(--bg-inset)] border border-[var(--border-subtle)] rounded-[var(--radius-inner)] px-4 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors font-medium"
         />
 
         <button
           type="submit"
           disabled={!title.trim() || loading}
-          className="min-h-[44px] px-5 py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-sm transition-all flex items-center gap-1.5 shadow-lg shadow-cyan-500/20 active:scale-95 cursor-pointer"
+          className="h-11 px-5 rounded-[var(--radius-inner)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[var(--accent-fg)] font-bold text-sm transition-all flex items-center gap-1.5 active:translate-y-px cursor-pointer"
         >
           {loading ? (
             <span
-              className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin"
+              className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"
               aria-label="Checking rim capacity"
             />
           ) : (
@@ -159,28 +178,50 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
       </div>
 
       {errorMsg && (
-        <p role="alert" className="text-xs text-rose-400 mt-2">
+        <p role="alert" className="text-xs text-[var(--rim-breach)] mt-2">
           {errorMsg}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-800/60">
-        <div className="flex items-center gap-1.5" role="group" aria-label="Estimated duration">
-          <Clock className="w-3.5 h-3.5 text-slate-400 mr-1" aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-[var(--border-subtle)]">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Estimated duration">
+          <Clock className="w-3.5 h-3.5 text-[var(--text-muted)] mr-1" aria-hidden="true" />
           {DURATION_PRESETS.map((p) => (
             <button
               key={p.minutes}
               type="button"
-              onClick={() => setEstimatedMinutes(p.minutes)}
-              className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              onClick={() => handleSelectMinutes(p.minutes)}
+              className={`min-h-[36px] px-2.5 py-1 rounded-[var(--radius-control)] text-xs font-semibold font-mono tabular-nums transition-colors cursor-pointer ${
                 estimatedMinutes === p.minutes
-                  ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60'
-                  : 'bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]'
+                  : 'bg-[var(--bg-inset)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
               }`}
             >
               {p.label}
             </button>
           ))}
+
+          <label htmlFor="custom-minutes-input" className="sr-only">
+            Custom minutes
+          </label>
+          <input
+            id="custom-minutes-input"
+            type="number"
+            min={5}
+            max={720}
+            step={5}
+            value={estimatedMinutes}
+            onChange={(e) => {
+              const parsed = parseInt(e.target.value, 10);
+              if (!Number.isNaN(parsed)) {
+                setEstimatedMinutes(parsed);
+                notifyDraft(parsed, title);
+              }
+            }}
+            aria-label="Custom minutes"
+            className="w-16 h-9 bg-[var(--bg-inset)] border border-[var(--border-subtle)] rounded-[var(--radius-control)] px-2 text-xs text-[var(--text-primary)] font-mono tabular-nums text-center focus:outline-none focus:border-[var(--accent)]"
+          />
+          <span className="text-[11px] text-[var(--text-muted)] font-mono">m</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -191,7 +232,7 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
             id="quick-add-category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="min-h-[36px] bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1 text-xs text-slate-300 focus:outline-none focus:border-cyan-500 cursor-pointer"
+            className="h-9 bg-[var(--bg-inset)] border border-[var(--border-subtle)] rounded-[var(--radius-control)] px-2.5 text-xs text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
           >
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
@@ -206,14 +247,14 @@ export const QuickAddTask: React.FC<QuickAddTaskProps> = ({
                 key={p}
                 type="button"
                 onClick={() => setPriority(p)}
-                className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`h-9 px-2.5 rounded-[var(--radius-control)] text-xs font-bold transition-colors cursor-pointer ${
                   priority === p
                     ? p === 'P1'
-                      ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                      ? 'bg-[var(--rim-breach-soft)] text-[var(--rim-breach)] border border-[var(--rim-breach-border)]'
                       : p === 'P2'
-                      ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                      : 'bg-slate-800 text-slate-300 border border-slate-700'
-                    : 'bg-slate-950 text-slate-400 border border-slate-800/80 hover:text-slate-200'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)]'
+                    : 'bg-[var(--bg-inset)] text-[var(--text-muted)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {p}

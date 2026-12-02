@@ -55,36 +55,43 @@ const CapacitySettingsForm: React.FC<CapacitySettingsFormProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
     >
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-outer)] p-6 shadow-2xl relative">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close rim settings"
-          className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[var(--radius-control)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-inset)] transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" aria-hidden="true" />
         </button>
 
         <div className="flex items-center gap-3 mb-6">
-          <div className="p-2.5 rounded-2xl bg-cyan-950/60 text-cyan-400 border border-cyan-800/40">
+          <div className="p-2.5 rounded-[var(--radius-inner)] bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
             <Sliders className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <h3 id="settings-modal-title" className="text-lg font-bold text-white">
+            <h3 id="settings-modal-title" className="text-lg font-bold text-[var(--text-primary)]">
               Daily Rim Configuration
             </h3>
-            <p className="text-xs text-slate-400">Set realistic boundaries for your daily work capacity.</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Set realistic boundaries for your daily work capacity.
+            </p>
           </div>
         </div>
 
         <div className="mb-6">
           <div className="flex justify-between items-center mb-2">
-            <label htmlFor="available-hours-slider" className="text-sm font-semibold text-slate-300">
+            <label
+              htmlFor="available-hours-slider"
+              className="text-sm font-semibold text-[var(--text-secondary)]"
+            >
               Available Daily Hours
             </label>
-            <span className="text-sm font-bold text-cyan-400 font-mono">{hours}h</span>
+            <span className="text-sm font-bold text-[var(--accent)] font-mono tabular-nums">
+              {hours}h
+            </span>
           </div>
           <input
             id="available-hours-slider"
@@ -94,19 +101,24 @@ const CapacitySettingsForm: React.FC<CapacitySettingsFormProps> = ({
             step="0.5"
             value={hours}
             onChange={(e) => setHours(parseFloat(e.target.value))}
-            className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+            className="w-full h-2 bg-[var(--bg-inset)] rounded-lg appearance-none cursor-pointer accent-[var(--accent)]"
           />
-          <p className="text-[11px] text-slate-400 mt-1">
-            Real uninterrupted hours free outside classes/chores.
+          <p className="text-[11px] text-[var(--text-muted)] mt-1">
+            Real uninterrupted hours free outside classes or meetings.
           </p>
         </div>
 
         <div className="mb-6">
           <div className="flex justify-between items-center mb-2">
-            <label htmlFor="focus-factor-slider" className="text-sm font-semibold text-slate-300">
+            <label
+              htmlFor="focus-factor-slider"
+              className="text-sm font-semibold text-[var(--text-secondary)]"
+            >
               Realistic Focus Factor
             </label>
-            <span className="text-sm font-bold text-cyan-400 font-mono">{(factor * 100).toFixed(0)}%</span>
+            <span className="text-sm font-bold text-[var(--accent)] font-mono tabular-nums">
+              {(factor * 100).toFixed(0)}%
+            </span>
           </div>
           <input
             id="focus-factor-slider"
@@ -116,21 +128,21 @@ const CapacitySettingsForm: React.FC<CapacitySettingsFormProps> = ({
             step="0.05"
             value={factor}
             onChange={(e) => setFactor(parseFloat(e.target.value))}
-            className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+            className="w-full h-2 bg-[var(--bg-inset)] rounded-lg appearance-none cursor-pointer accent-[var(--accent)]"
           />
-          <p className="text-[11px] text-slate-400 mt-1">
-            Accounts for context-switching and rest (0.65-0.75 recommended).
+          <p className="text-[11px] text-[var(--text-muted)] mt-1">
+            Accounts for context-switching and breaks (0.65–0.75 recommended).
           </p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800/80 mb-6 flex items-center justify-between">
+        <div className="p-4 rounded-[var(--radius-inner)] bg-[var(--bg-inset)] border border-[var(--border-subtle)] mb-6 flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
               Effective Daily Rim
             </span>
-            <div className="text-xs text-slate-400">Available × Focus Factor</div>
+            <div className="text-xs text-[var(--text-muted)]">Available × Focus Factor</div>
           </div>
-          <span className="text-2xl font-black text-emerald-400 font-mono">
+          <span className="text-2xl font-black text-[var(--rim-safe)] font-mono tabular-nums">
             {formatMinutesToHours(previewMinutes)}
           </span>
         </div>
@@ -139,7 +151,7 @@ const CapacitySettingsForm: React.FC<CapacitySettingsFormProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[44px] py-3 px-4 rounded-xl border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors text-sm font-semibold cursor-pointer"
+            className="flex-1 min-h-[44px] px-4 rounded-[var(--radius-control)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-inset)] transition-colors text-sm font-semibold cursor-pointer"
           >
             Cancel
           </button>
@@ -147,7 +159,7 @@ const CapacitySettingsForm: React.FC<CapacitySettingsFormProps> = ({
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex-1 min-h-[44px] py-3 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 transition-colors text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 cursor-pointer"
+            className="flex-1 min-h-[44px] px-4 rounded-[var(--radius-control)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-[var(--accent-fg)] transition-colors text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
             <Check className="w-4 h-4" aria-hidden="true" />
             <span>{saving ? 'Saving...' : 'Apply Rim'}</span>
