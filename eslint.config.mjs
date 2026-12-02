@@ -12,6 +12,15 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent/tooling directories:
+    ".adal/**",
+    ".claude/**",
+    ".cursor/**",
+    ".gemini/**",
+    ".grok/**",
+    ".kiro/**",
+    ".windsurf/**",
+    "graft/**",
   ]),
 ]);
 

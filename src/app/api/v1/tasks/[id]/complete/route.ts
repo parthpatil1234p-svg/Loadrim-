@@ -1,40 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
+import { calculateEffectiveCapacity, isLateNightTime } from '@/lib/capacity-engine';
 import { calculateNewMultiplier } from '@/lib/estimation-bias';
-import { isLateNightTime } from '@/lib/capacity-engine';
+import { apiError, getOrCreateSettings, parseJsonBody } from '@/lib/api-helpers';
 
-const completeSchema = z.object({
-  actualMinutes: z.number().min(1).max(1440),
-});
+const completeSchema = z
+  .object({
+    actualMinutes: z.number().int().min(1).max(1440),
+  })
+  .strict();
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const body = await req.json();
-    const parsed = completeSchema.safeParse(body);
+    const jsonResult = await parseJsonBody(req);
+    if (!jsonResult.ok) return jsonResult.response;
 
+    const parsed = completeSchema.safeParse(jsonResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: { code: 'INVALID_INPUT', message: 'Invalid actual minutes' } },
-        { status: 400 }
-      );
+      return apiError(400, 'INVALID_INPUT', 'Invalid actual minutes', parsed.error.format());
     }
 
     const { actualMinutes } = parsed.data;
     const task = await prisma.task.findUnique({ where: { id } });
 
     if (!task) {
-      return NextResponse.json(
-        { error: { code: 'NOT_FOUND', message: 'Task not found' } },
-        { status: 404 }
-      );
+      return apiError(404, 'NOT_FOUND', 'Task not found');
+    }
+
+    if (task.status === 'COMPLETED') {
+      return apiError(409, 'ALREADY_COMPLETED', 'Task has already been marked completed');
     }
 
     const isOverrun = actualMinutes > task.calibratedMinutes;
     const isLateNight = isLateNightTime(new Date());
 
-    // Atomic update of task, calibration multiplier, and burnout counters
     const result = await prisma.$transaction(async (tx) => {
       const completedTask = await tx.task.update({
         where: { id },
@@ -45,8 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         },
       });
 
-      // Update Category Multiplier
-      let cat = await tx.categoryMultiplier.findUnique({
+      const cat = await tx.categoryMultiplier.findUnique({
         where: { category: task.category },
       });
 
@@ -70,35 +70,57 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         },
       });
 
-      // Check Burnout Guard Trigger (3 consecutive overruns OR 2 consecutive late nights)
-      let settings = await tx.userSettings.findFirst();
-      let consecutiveOverruns = settings?.consecutiveOverruns ?? 0;
-      let consecutiveLateNights = settings?.consecutiveLateNights ?? 0;
+      const settings = await getOrCreateSettings(tx);
+      const effectiveCapacityMinutes = calculateEffectiveCapacity({
+        availableHours: settings.availableHours,
+        focusFactor: settings.focusFactor,
+        isThrottled: settings.burnoutThrottled,
+        throttlePercent: settings.burnoutThrottlePercent,
+      });
 
-      if (isOverrun) {
-        consecutiveOverruns += 1;
-      } else {
-        consecutiveOverruns = 0; // reset on clean completion
-      }
+      const existingDailyLog = await tx.dailyLog.findUnique({
+        where: { date: task.scheduledDate },
+      });
 
-      if (isLateNight) {
+      let consecutiveOverruns = settings.consecutiveOverruns;
+      let consecutiveLateNights = settings.consecutiveLateNights;
+
+      consecutiveOverruns = isOverrun ? consecutiveOverruns + 1 : 0;
+
+      // Only increment late-night streak once per calendar day
+      if (isLateNight && !existingDailyLog?.lateNightLogged) {
         consecutiveLateNights += 1;
-      } else {
+      } else if (!isLateNight && !existingDailyLog?.lateNightLogged) {
         consecutiveLateNights = 0;
       }
 
       const shouldThrottleBurnout = consecutiveOverruns >= 3 || consecutiveLateNights >= 2;
+      const burnoutActive = shouldThrottleBurnout ? true : settings.burnoutThrottled;
 
-      if (settings) {
-        await tx.userSettings.update({
-          where: { id: settings.id },
-          data: {
-            consecutiveOverruns,
-            consecutiveLateNights,
-            burnoutThrottled: shouldThrottleBurnout ? true : settings.burnoutThrottled,
-          },
-        });
-      }
+      await tx.userSettings.update({
+        where: { id: settings.id },
+        data: {
+          consecutiveOverruns,
+          consecutiveLateNights,
+          burnoutThrottled: burnoutActive,
+        },
+      });
+
+      await tx.dailyLog.upsert({
+        where: { date: task.scheduledDate },
+        create: {
+          date: task.scheduledDate,
+          effectiveCapacityMinutes,
+          completedMinutes: actualMinutes,
+          wasThrottled: burnoutActive,
+          lateNightLogged: isLateNight,
+        },
+        update: {
+          completedMinutes: { increment: actualMinutes },
+          wasThrottled: burnoutActive,
+          ...(isLateNight ? { lateNightLogged: true } : {}),
+        },
+      });
 
       return {
         completedTask,
@@ -108,6 +130,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           sampleCount,
           isOverrun,
           consecutiveOverruns,
+          consecutiveLateNights,
           burnoutTriggered: shouldThrottleBurnout,
         },
       };
@@ -116,9 +139,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ data: result });
   } catch (error) {
     console.error('Failed to complete task:', error);
-    return NextResponse.json(
-      { error: { code: 'INTERNAL_ERROR', message: 'Could not mark task completed' } },
-      { status: 500 }
-    );
+    return apiError(500, 'INTERNAL_ERROR', 'Could not mark task completed');
   }
 }

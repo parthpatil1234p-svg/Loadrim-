@@ -1,16 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  ShieldCheck,
-  Zap,
-  Sliders,
-  Calendar,
-  Layers,
-  Sparkles,
-  Flame,
-  Activity,
-} from 'lucide-react';
+import { Sliders, AlertCircle, X } from 'lucide-react';
 import { CapacityState, TaskItem, CheckTaskResult, TradeoffOption } from '@/types';
 import { RimMeter } from '@/components/capacity/RimMeter';
 import { BurnoutShield } from '@/components/capacity/BurnoutShield';
@@ -28,6 +19,8 @@ export default function LoadrimDashboard() {
   const [activeTaskId, setActiveTaskId] = useState<string | undefined>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [quickAddKey, setQuickAddKey] = useState(0);
 
   // Tradeoff Modal State
   const [tradeoffOpen, setTradeoffOpen] = useState(false);
@@ -44,8 +37,19 @@ export default function LoadrimDashboard() {
   const [completeModalOpen, setCompleteModalOpen] = useState(false);
   const [taskToComplete, setTaskToComplete] = useState<TaskItem | null>(null);
 
-  // Fetch Capacity & Tasks
-  const fetchData = useCallback(async () => {
+  const syncActiveTaskSelection = useCallback((items: TaskItem[], currentId?: string) => {
+    const stillActive = items.find(
+      (t) => t.id === currentId && (t.status === 'PENDING' || t.status === 'IN_PROGRESS')
+    );
+    if (stillActive) return currentId;
+
+    const nextActive =
+      items.find((t) => t.status === 'IN_PROGRESS') ||
+      items.find((t) => t.status === 'PENDING');
+    return nextActive?.id;
+  }, []);
+
+  const refreshData = useCallback(async () => {
     try {
       const today = getTodayDateString();
       const [capRes, tasksRes] = await Promise.all([
@@ -53,33 +57,63 @@ export default function LoadrimDashboard() {
         fetch(`/api/v1/tasks?date=${today}`),
       ]);
 
-      if (capRes.ok && tasksRes.ok) {
-        const capData = await capRes.json();
-        const tasksData = await tasksRes.json();
-        setCapacity(capData.data);
-        setTasks(tasksData.data);
-
-        // Auto-select first in-progress or pending task if none is active
-        const items: TaskItem[] = tasksData.data;
-        const currentActive =
-          items.find((t) => t.status === 'IN_PROGRESS') ||
-          items.find((t) => t.status === 'PENDING');
-        if (currentActive && !activeTaskId) {
-          setActiveTaskId(currentActive.id);
-        }
+      if (!capRes.ok || !tasksRes.ok) {
+        setErrorBanner('Failed to sync daily capacity with server.');
+        return;
       }
-    } catch (err) {
-      console.error('Failed to load Loadrim dashboard data:', err);
+
+      const capData = await capRes.json();
+      const tasksData = await tasksRes.json();
+      setCapacity(capData.data);
+      setTasks(tasksData.data);
+      setActiveTaskId((prev) => syncActiveTaskSelection(tasksData.data, prev));
+    } catch {
+      setErrorBanner('Network error while connecting to Loadrim.');
     } finally {
       setLoading(false);
     }
-  }, [activeTaskId]);
+  }, [syncActiveTaskSelection]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let cancelled = false;
 
-  // Pre-flight Task Check
+    async function loadInitial() {
+      try {
+        const today = getTodayDateString();
+        const [capRes, tasksRes] = await Promise.all([
+          fetch(`/api/v1/capacity?date=${today}`),
+          fetch(`/api/v1/tasks?date=${today}`),
+        ]);
+
+        if (cancelled) return;
+
+        if (capRes.ok && tasksRes.ok) {
+          const capData = await capRes.json();
+          const tasksData = await tasksRes.json();
+          if (cancelled) return;
+          setCapacity(capData.data);
+          setTasks(tasksData.data);
+          setActiveTaskId((prev) => syncActiveTaskSelection(tasksData.data, prev));
+        } else {
+          setErrorBanner('Failed to load initial capacity state.');
+        }
+      } catch {
+        if (!cancelled) {
+          setErrorBanner('Unable to reach Loadrim API.');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadInitial();
+    return () => {
+      cancelled = true;
+    };
+  }, [syncActiveTaskSelection]);
+
   const handleCheckTask = async (taskInput: {
     title: string;
     estimatedMinutes: number;
@@ -93,10 +127,12 @@ export default function LoadrimDashboard() {
       body: JSON.stringify(taskInput),
     });
     const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json?.error?.message || 'Failed to check task capacity');
+    }
     return json.data;
   };
 
-  // Trade-off Trigger
   const handleTriggerTradeoff = (
     result: CheckTaskResult,
     taskInput: {
@@ -112,91 +148,116 @@ export default function LoadrimDashboard() {
     setTradeoffOpen(true);
   };
 
-  // Resolve Tradeoff Action
   const handleResolveTradeoff = async (
     action: 'DEFER' | 'MICRO_SPLIT' | 'PUSH_DEADLINE',
     option: TradeoffOption
   ) => {
     if (!proposedTask) return;
 
-    try {
-      const payload = {
-        action,
-        originalTask: proposedTask,
-        targetTaskId: option.targetTaskId,
-        todayMinutes: option.todayMinutes,
-        deferredDate: option.newDate,
-      };
+    const payload = {
+      action,
+      originalTask: proposedTask,
+      targetTaskId: option.targetTaskId,
+      todayMinutes: option.todayMinutes,
+      deferredDate: option.newDate,
+    };
 
-      const res = await fetch('/api/v1/tradeoff/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+    const res = await fetch('/api/v1/tradeoff/resolve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
 
-      if (res.ok) {
-        setTradeoffOpen(false);
-        setCheckResult(null);
-        setProposedTask(null);
-        await fetchData();
-      }
-    } catch (err) {
-      console.error('Failed to resolve tradeoff:', err);
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => null);
+      setErrorBanner(errJson?.error?.message || 'Failed to execute trade-off resolution.');
+      return;
     }
+
+    setTradeoffOpen(false);
+    setCheckResult(null);
+    setProposedTask(null);
+    setQuickAddKey((prev) => prev + 1);
+    await refreshData();
   };
 
-  // Start Focus Task
   const handleStartTask = async (taskId: string) => {
     setActiveTaskId(taskId);
-    await fetch(`/api/v1/tasks/${taskId}`, {
+    const res = await fetch(`/api/v1/tasks/${taskId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'IN_PROGRESS' }),
     });
-    await fetchData();
+    if (!res.ok) {
+      setErrorBanner('Could not start selected task.');
+    }
+    await refreshData();
   };
 
-  // Open Complete Modal
   const handleOpenCompleteModal = (task: TaskItem) => {
     setTaskToComplete(task);
     setCompleteModalOpen(true);
   };
 
-  // Confirm Complete with Actual Minutes
   const handleConfirmComplete = async (actualMinutes: number) => {
     if (!taskToComplete) return;
 
-    await fetch(`/api/v1/tasks/${taskToComplete.id}/complete`, {
+    const res = await fetch(`/api/v1/tasks/${taskToComplete.id}/complete`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ actualMinutes }),
     });
 
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => null);
+      setErrorBanner(errJson?.error?.message || 'Failed to mark task complete.');
+      return;
+    }
+
     setTaskToComplete(null);
     setCompleteModalOpen(false);
-    await fetchData();
+    setActiveTaskId(undefined);
+    await refreshData();
   };
 
-  // Delete Task
   const handleDeleteTask = async (taskId: string) => {
-    await fetch(`/api/v1/tasks/${taskId}`, { method: 'DELETE' });
+    const res = await fetch(`/api/v1/tasks/${taskId}`, { method: 'DELETE' });
+    if (!res.ok) {
+      setErrorBanner('Failed to remove task.');
+      return;
+    }
     if (activeTaskId === taskId) {
       setActiveTaskId(undefined);
     }
-    await fetchData();
+    await refreshData();
   };
 
-  // Save Settings
   const handleSaveSettings = async (hours: number, factor: number) => {
-    await fetch('/api/v1/capacity/settings', {
+    const res = await fetch('/api/v1/capacity/settings', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ availableHours: hours, focusFactor: factor }),
     });
-    await fetchData();
+    if (!res.ok) {
+      setErrorBanner('Failed to save rim settings.');
+      return;
+    }
+    await refreshData();
   };
 
-  const activeTask = tasks.find((t) => t.id === activeTaskId) || null;
+  const handleResetGuard = async () => {
+    const res = await fetch('/api/v1/capacity/reset-guard', { method: 'POST' });
+    if (!res.ok) {
+      setErrorBanner('Failed to reset burnout guard.');
+      return;
+    }
+    await refreshData();
+  };
+
+  const activeTask =
+    tasks.find(
+      (t) => t.id === activeTaskId && (t.status === 'PENDING' || t.status === 'IN_PROGRESS')
+    ) || null;
 
   if (loading && !capacity) {
     return (
@@ -211,7 +272,6 @@ export default function LoadrimDashboard() {
 
   return (
     <main className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col">
-      {/* Top Navigation Bar */}
       <header className="border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-xl sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -220,12 +280,12 @@ export default function LoadrimDashboard() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold text-base tracking-tight text-white">Loadrim</span>
+                <h1 className="font-extrabold text-base tracking-tight text-white">Loadrim</h1>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800/60 uppercase tracking-wider">
                   Burnout Guardrail
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 hidden sm:block">
+              <p className="text-[11px] text-slate-400 hidden sm:block">
                 Daily Load ki Aakhri Seema (Hard Capacity Gate)
               </p>
             </div>
@@ -233,28 +293,46 @@ export default function LoadrimDashboard() {
 
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => setSettingsOpen(true)}
-              className="p-2.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 transition-colors flex items-center gap-2 text-xs font-semibold"
+              aria-label="Open Rim Settings"
+              className="min-h-[44px] px-3 py-2 rounded-2xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 transition-colors flex items-center gap-2 text-xs font-semibold cursor-pointer"
             >
-              <Sliders className="w-4 h-4 text-cyan-400" />
+              <Sliders className="w-4 h-4 text-cyan-400" aria-hidden="true" />
               <span className="hidden sm:inline">Rim Settings</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Container */}
       <div className="max-w-6xl mx-auto px-4 py-8 flex-1 w-full">
-        {/* Burnout Recovery Alert Banner */}
-        {capacity && (
-          <div className="mb-6">
-            <BurnoutShield capacity={capacity} />
+        {errorBanner && (
+          <div
+            role="alert"
+            className="mb-6 p-3.5 rounded-2xl bg-rose-950/60 border border-rose-800/80 text-rose-200 text-xs flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" aria-hidden="true" />
+              <span>{errorBanner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorBanner(null)}
+              aria-label="Dismiss error"
+              className="p-1 rounded-lg hover:bg-rose-900/60 text-rose-300 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
         )}
 
-        {/* 2-Column Responsive Dashboard */}
+        {capacity && (
+          <div className="mb-6">
+            <BurnoutShield capacity={capacity} onResetGuard={handleResetGuard} />
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Rim Gauge & Focus Hero (5 Cols) */}
           <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
             {capacity && (
               <RimMeter capacity={capacity} onOpenSettings={() => setSettingsOpen(true)} />
@@ -267,11 +345,11 @@ export default function LoadrimDashboard() {
             />
           </div>
 
-          {/* Right Column: Ingestion & Daily Stack (7 Cols) */}
           <div className="lg:col-span-7 space-y-6">
             <QuickAddTask
+              key={quickAddKey}
               onCheckTask={handleCheckTask}
-              onTaskAddedDirectly={fetchData}
+              onTaskAddedDirectly={refreshData}
               onTriggerTradeoff={handleTriggerTradeoff}
             />
 
@@ -286,7 +364,6 @@ export default function LoadrimDashboard() {
         </div>
       </div>
 
-      {/* Forced Trade-Off Modal */}
       <TradeoffModal
         isOpen={tradeoffOpen}
         onClose={() => setTradeoffOpen(false)}
@@ -295,7 +372,6 @@ export default function LoadrimDashboard() {
         onResolve={handleResolveTradeoff}
       />
 
-      {/* Actual Duration Completion Modal */}
       <CompletionModal
         isOpen={completeModalOpen}
         task={taskToComplete}
@@ -306,7 +382,6 @@ export default function LoadrimDashboard() {
         onConfirmComplete={handleConfirmComplete}
       />
 
-      {/* Capacity Settings Dialog */}
       {capacity && (
         <CapacitySettingsDialog
           isOpen={settingsOpen}

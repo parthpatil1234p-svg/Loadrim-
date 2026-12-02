@@ -1,15 +1,16 @@
 import { TaskItem, TradeoffOption } from '@/types';
-import { getTomorrowDateString } from './utils';
+import { getDatePlusDays, getTodayDateString } from './utils';
 
 export const MICRO_SPLIT_MINUTES = 25;
 
 export function generateTradeoffOptions(
   proposedTaskTitle: string,
   proposedTaskMinutes: number,
-  overflowMinutes: number,
-  existingTasks: TaskItem[]
+  existingTasks: TaskItem[],
+  scheduledDate: string = getTodayDateString()
 ): TradeoffOption[] {
   const options: TradeoffOption[] = [];
+  const nextDate = getDatePlusDays(scheduledDate, 1);
 
   // Option 1: Defer lowest priority pending task (P3 first, then P2)
   const candidateToDefer = [...existingTasks]
@@ -26,6 +27,7 @@ export function generateTradeoffOptions(
       description: `Postpone "${candidateToDefer.title}" (${candidateToDefer.calibratedMinutes}m) to tomorrow to free space.`,
       targetTaskId: candidateToDefer.id,
       freedMinutes: candidateToDefer.calibratedMinutes,
+      newDate: nextDate,
     });
   }
 
@@ -39,16 +41,16 @@ export function generateTradeoffOptions(
       description: `Commit to "[Part 1 - 25m] ${proposedTaskTitle}" today; defer the remaining ${tomorrowMinutes}m to tomorrow.`,
       todayMinutes,
       tomorrowMinutes,
+      newDate: nextDate,
     });
   }
 
   // Option 3: Push Entire Task Deadline
-  const tomorrow = getTomorrowDateString();
   options.push({
     type: 'PUSH_DEADLINE',
     label: 'Schedule for tomorrow',
     description: `Move this entire ${proposedTaskMinutes}m task to tomorrow's fresh rim.`,
-    newDate: tomorrow,
+    newDate: nextDate,
   });
 
   return options;

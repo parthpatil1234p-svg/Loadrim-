@@ -4,50 +4,52 @@ import { prisma } from '@/lib/prisma';
 import { calculateEffectiveCapacity } from '@/lib/capacity-engine';
 import { applyCategoryCalibration } from '@/lib/estimation-bias';
 import { generateTradeoffOptions } from '@/lib/tradeoff-resolver';
+import { apiError, dateStringSchema, getOrCreateSettings, parseJsonBody } from '@/lib/api-helpers';
 import { getTodayDateString } from '@/lib/utils';
 import { TaskItem } from '@/types';
 
-const checkTaskSchema = z.object({
-  title: z.string().min(1),
-  estimatedMinutes: z.number().min(5).max(720),
-  category: z.string().default('general'),
-  priority: z.enum(['P1', 'P2', 'P3']).default('P2'),
-  scheduledDate: z.string().default(getTodayDateString()),
-});
+const checkTaskSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    estimatedMinutes: z.number().int().min(5).max(720),
+    category: z.string().trim().min(1).max(40).default('general'),
+    priority: z.enum(['P1', 'P2', 'P3']).default('P2'),
+    scheduledDate: dateStringSchema.optional(),
+  })
+  .strict();
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const parsed = checkTaskSchema.safeParse(body);
+    const jsonResult = await parseJsonBody(req);
+    if (!jsonResult.ok) return jsonResult.response;
 
+    const parsed = checkTaskSchema.safeParse(jsonResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: { code: 'INVALID_INPUT', message: 'Invalid task check request', details: parsed.error.format() } },
-        { status: 400 }
-      );
+      return apiError(400, 'INVALID_INPUT', 'Invalid task check request', parsed.error.format());
     }
 
-    const { title, estimatedMinutes, category, scheduledDate } = parsed.data;
+    const { title, estimatedMinutes, category } = parsed.data;
+    const scheduledDate = parsed.data.scheduledDate ?? getTodayDateString();
 
-    let multiplierRecord = await prisma.categoryMultiplier.findUnique({
-      where: { category },
-    });
+    const [multiplierRecord, settings, existingTasks] = await Promise.all([
+      prisma.categoryMultiplier.findUnique({ where: { category } }),
+      getOrCreateSettings(),
+      prisma.task.findMany({
+        where: {
+          scheduledDate,
+          status: { in: ['PENDING', 'IN_PROGRESS', 'COMPLETED'] },
+        },
+      }),
+    ]);
+
     const multiplier = multiplierRecord?.multiplier ?? 1.0;
     const calibratedMinutes = applyCategoryCalibration(estimatedMinutes, multiplier);
 
-    let settings = await prisma.userSettings.findFirst();
     const effectiveCapacityMinutes = calculateEffectiveCapacity({
-      availableHours: settings?.availableHours ?? 4.0,
-      focusFactor: settings?.focusFactor ?? 0.70,
-      isThrottled: settings?.burnoutThrottled ?? false,
-      throttlePercent: settings?.burnoutThrottlePercent ?? 0.20,
-    });
-
-    const existingTasks = await prisma.task.findMany({
-      where: {
-        scheduledDate,
-        status: { in: ['PENDING', 'IN_PROGRESS', 'COMPLETED'] },
-      },
+      availableHours: settings.availableHours,
+      focusFactor: settings.focusFactor,
+      isThrottled: settings.burnoutThrottled,
+      throttlePercent: settings.burnoutThrottlePercent,
     });
 
     const currentCommitted = existingTasks.reduce((acc, t) => acc + t.calibratedMinutes, 0);
@@ -60,8 +62,8 @@ export async function POST(req: NextRequest) {
       const tradeoffOptions = generateTradeoffOptions(
         title,
         calibratedMinutes,
-        overflowMinutes,
-        existingTasks as unknown as TaskItem[]
+        existingTasks as unknown as TaskItem[],
+        scheduledDate
       );
 
       return NextResponse.json({
@@ -88,9 +90,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error('Task check failed:', error);
-    return NextResponse.json(
-      { error: { code: 'INTERNAL_ERROR', message: 'Could not perform task capacity check' } },
-      { status: 500 }
-    );
+    return apiError(500, 'INTERNAL_ERROR', 'Could not perform task capacity check');
   }
 }

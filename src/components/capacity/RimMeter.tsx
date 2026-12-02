@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ShieldAlert, Zap, Clock, AlertTriangle } from 'lucide-react';
+import { Zap, AlertTriangle } from 'lucide-react';
 import { CapacityState } from '@/types';
 import { formatMinutesToHours } from '@/lib/utils';
 
@@ -13,7 +13,6 @@ interface RimMeterProps {
 
 export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) => {
   const {
-    baseCapacityMinutes,
     effectiveCapacityMinutes,
     committedMinutes,
     remainingMinutes,
@@ -23,7 +22,6 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
     focusFactor,
   } = capacity;
 
-  // SVG Radial constants
   const size = 260;
   const strokeWidth = 14;
   const radius = (size - strokeWidth) / 2;
@@ -31,7 +29,6 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
   const clampedPercentage = Math.min(rimPercentage, 100);
   const strokeDashoffset = circumference - (clampedPercentage / 100) * circumference;
 
-  // Status-dependent visual colors
   const statusColor =
     status === 'BREACHED'
       ? 'var(--color-breach, #ef4444)'
@@ -47,36 +44,47 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
       : '0 0 30px rgba(16, 185, 129, 0.3)';
 
   return (
-    <div className="relative flex flex-col items-center justify-center p-6 bg-slate-900/80 border border-slate-800 rounded-3xl backdrop-blur-xl shadow-2xl">
-      {/* Gauge Header */}
+    <section
+      aria-label="Daily Capacity Rim Meter"
+      className="relative flex flex-col items-center justify-center p-6 bg-slate-900/80 border border-slate-800 rounded-3xl backdrop-blur-xl shadow-2xl"
+    >
       <div className="w-full flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <div
             className="w-2.5 h-2.5 rounded-full animate-pulse"
             style={{ backgroundColor: statusColor }}
+            aria-hidden="true"
           />
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Daily Rim Status
           </span>
         </div>
         <button
+          type="button"
           onClick={onOpenSettings}
-          className="text-xs px-2.5 py-1 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition-colors flex items-center gap-1.5"
+          aria-label="Configure available hours and focus factor"
+          className="min-h-[44px] text-xs px-3 py-1.5 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition-colors flex items-center gap-1.5 cursor-pointer"
         >
-          <Zap className="w-3 h-3 text-cyan-400" />
+          <Zap className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
           <span>{availableHours}h @ {(focusFactor * 100).toFixed(0)}%</span>
         </button>
       </div>
 
-      {/* SVG Radial Arc */}
-      <div className="relative flex items-center justify-center my-2">
+      <div
+        className="relative flex items-center justify-center my-2"
+        role="progressbar"
+        aria-valuenow={Math.round(clampedPercentage)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`Daily rim load ${rimPercentage}%`}
+      >
         <svg
           width={size}
           height={size}
           className="transform -rotate-90 transition-all duration-700 ease-out"
           style={{ filter: `drop-shadow(${glowShadow})` }}
+          aria-hidden="true"
         >
-          {/* Background Track */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -86,7 +94,6 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
             fill="transparent"
           />
 
-          {/* Liquid Capacity Fill */}
           <motion.circle
             cx={size / 2}
             cy={size / 2}
@@ -103,7 +110,6 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
           />
         </svg>
 
-        {/* Center Readout */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4">
           {status === 'BREACHED' ? (
             <motion.div
@@ -111,7 +117,7 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
               transition={{ repeat: Infinity, duration: 1.5 }}
               className="flex flex-col items-center"
             >
-              <AlertTriangle className="w-8 h-8 text-rose-500 mb-1" />
+              <AlertTriangle className="w-8 h-8 text-rose-500 mb-1" aria-hidden="true" />
               <span className="text-2xl font-black text-rose-400 tracking-tight">RIM LOCKED</span>
               <span className="text-xs text-rose-300 font-medium">Over Capacity</span>
             </motion.div>
@@ -123,7 +129,7 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 mt-1">
                 Safe Remaining
               </span>
-              <span className="text-[11px] text-slate-500 font-mono mt-0.5">
+              <span className="text-[11px] text-slate-400 font-mono mt-0.5">
                 {committedMinutes}m / {effectiveCapacityMinutes}m
               </span>
             </>
@@ -131,7 +137,6 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
         </div>
       </div>
 
-      {/* Bottom Capacity Breakdown */}
       <div className="w-full grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-800/80 text-center">
         <div className="flex flex-col items-center">
           <span className="text-[11px] text-slate-400">Total Cap</span>
@@ -141,20 +146,15 @@ export const RimMeter: React.FC<RimMeterProps> = ({ capacity, onOpenSettings }) 
         </div>
         <div className="flex flex-col items-center">
           <span className="text-[11px] text-slate-400">Committed</span>
-          <span
-            className="text-sm font-bold font-mono"
-            style={{ color: statusColor }}
-          >
+          <span className="text-sm font-bold font-mono" style={{ color: statusColor }}>
             {formatMinutesToHours(committedMinutes)}
           </span>
         </div>
         <div className="flex flex-col items-center">
           <span className="text-[11px] text-slate-400">Rim Load</span>
-          <span className="text-sm font-bold text-slate-200 font-mono">
-            {rimPercentage}%
-          </span>
+          <span className="text-sm font-bold text-slate-200 font-mono">{rimPercentage}%</span>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

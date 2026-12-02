@@ -20,6 +20,12 @@ export interface TaskItem {
   updatedAt: string;
 }
 
+export interface CategoryCalibrationInfo {
+  category: string;
+  multiplier: number;
+  sampleCount: number;
+}
+
 export interface CapacityState {
   date: string;
   availableHours: number;
@@ -36,6 +42,7 @@ export interface CapacityState {
     consecutiveLateNights: number;
     warning: string | null;
   };
+  calibrations?: CategoryCalibrationInfo[];
 }
 
 export type TradeoffType = 'DEFER' | 'MICRO_SPLIT' | 'PUSH_DEADLINE';
