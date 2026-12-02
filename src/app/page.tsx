@@ -271,7 +271,7 @@ export default function LoadrimDashboard() {
   }
 
   return (
-    <main className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col">
+    <main className="min-h-[100dvh] bg-[#070b14] text-slate-100 flex flex-col">
       <header className="border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-xl sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">

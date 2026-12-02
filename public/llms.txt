@@ -1,0 +1,21 @@
+# Loadrim
+
+> Daily Load ki Aakhri Seema — a hard capacity gate and burnout guardrail for people who overload their day.
+
+## What Loadrim Does
+- **Effective Capacity Gate:** Computes `Available Hours * Focus Factor` (typically 0.65 to 0.75) to set a hard daily ceiling in minutes.
+- **Forced Trade-Off Engine:** When a new task pushes today's load past the rim, Loadrim rejects raw stacking (HTTP 409) and forces one explicit resolution:
+  1. **Defer** the lowest-priority pending task to tomorrow.
+  2. **Micro-Split** the new task into a 25-minute kickoff chunk today and move the remainder to tomorrow.
+  3. **Push** the new task's deadline to tomorrow.
+- **Estimation Calibration:** Logs estimated vs. actual completion minutes and applies a category multiplier after 5 completed tasks.
+- **Burnout Guard:** Three consecutive time overruns or two consecutive late-night logging days automatically throttle capacity by 20%.
+
+## Primary Endpoints
+- `GET /api/v1/health` — Database and runtime readiness check
+- `GET /api/v1/capacity` — Current rim capacity, committed load, and burnout telemetry
+- `PATCH /api/v1/capacity/settings` — Update available daily hours and focus factor
+- `POST /api/v1/tasks/check` — Dry-run capacity check with trade-off options
+- `GET /api/v1/tasks` & `POST /api/v1/tasks` — List tasks or create within the hard capacity gate
+- `POST /api/v1/tasks/{id}/complete` — Record actual minutes, recalibrate bias, and evaluate burnout triggers
+- `POST /api/v1/tradeoff/resolve` — Atomically apply Defer, Micro-Split, or Push resolutions
